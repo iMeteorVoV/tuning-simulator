@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>燕云十六声 · 调律模拟器</title>
+<style>
+  :root {
+    --bg: #1a1a2e;
+    --surface: #16213e;
+    --surface2: #0f3460;
+    --gold: #e8b86d;
+    --gold-dark: #c49a4a;
+    --text: #e0d6c2;
+    --text-dim: #a89b80;
+    --accent: #c0392b;
+    --green: #5a8f5a;
+    --blue: #5a7faf;
+    --purple: #8b5a9f;
+    --orange: #c07a3c;
+    --rare-glow: #f0c040;
+    --border: #2a2a4a;
+    --radius: 8px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 40px 16px;
+    background-image:
+      radial-gradient(ellipse at 50% 0%, rgba(200,160,80,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 100%, rgba(100,120,180,0.04) 0%, transparent 50%);
+  }
+
+  .container { width: 100%; max-width: 620px; }
+
+  /* ===== 头部 ===== */
+  .header { text-align: center; margin-bottom: 32px; }
+  .header .icon { font-size: 48px; margin-bottom: 8px; }
+  .header h1 {
+    font-size: 28px; font-weight: 700; letter-spacing: 2px;
+    background: linear-gradient(180deg, #f5d78c, #c49a4a);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .header .subtitle { font-size: 13px; color: var(--text-dim); margin-top: 4px; }
+
+  /* ===== 面板 ===== */
+  .panel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 28px 24px; margin-bottom: 20px;
+  }
+  .panel-title {
+    font-size: 14px; color: var(--text-dim); margin-bottom: 16px;
+    letter-spacing: 1px; display: flex; align-items: center; gap: 8px;
+  }
+  .panel-title::before {
+    content: ''; display: inline-block; width: 4px; height: 16px;
+    background: var(--gold); border-radius: 2px;
+  }
+
+  /* ===== 表单 ===== */
+  .form-row { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }
+  .form-group { flex: 1; min-width: 200px; }
+  .form-group label {
+    display: block; font-size: 12px; color: var(--text-dim);
+    margin-bottom: 6px; letter-spacing: 1px;
+  }
+  .form-group select {
+    width: 100%; padding: 10px 12px; font-size: 14px; font-family: inherit;
+    background: var(--surface2); color: var(--text);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    cursor: pointer; appearance: none; -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a89b80' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+    transition: border-color 0.2s;
+  }
+  .form-group select:focus { outline: none; border-color: var(--gold); }
+
+  /* 武器子类型行（默认隐藏） */
+  #weaponTypeRow { display: none; }
+
+  /* ===== 按钮 ===== */
+  .btn-row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn {
+    padding: 12px 28px; font-size: 15px; font-family: inherit;
+    font-weight: 600; border: none; border-radius: var(--radius);
+    cursor: pointer; letter-spacing: 1px; transition: all 0.2s;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #c49a4a, #a07828);
+    color: #1a1a1a; box-shadow: 0 2px 12px rgba(200,160,80,0.25);
+  }
+  .btn-primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-secondary {
+    background: transparent; color: var(--text-dim); border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--text-dim); color: var(--text); }
+
+  /* ===== 结果区 ===== */
+  .result-area { display: none; }
+  .result-area.show { display: block; }
+
+  .initial-slot {
+    display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+    background: var(--surface2); border-radius: var(--radius);
+    margin-bottom: 16px; font-size: 14px; border-left: 3px solid var(--text-dim);
+  }
+  .initial-slot .label { color: var(--text-dim); font-size: 12px; flex-shrink: 0; }
+  .initial-slot .name { flex: 1; }
+
+  .tuning-cards { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+
+  .tuning-card {
+    display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+    background: var(--surface2); border-radius: var(--radius);
+    border: 1px solid var(--border);
+    animation: cardIn 0.3s ease forwards; opacity: 0;
+  }
+  .tuning-card:nth-child(1) { animation-delay: 0.05s; }
+  .tuning-card:nth-child(2) { animation-delay: 0.15s; }
+  .tuning-card:nth-child(3) { animation-delay: 0.25s; }
+  .tuning-card:nth-child(4) { animation-delay: 0.35s; }
+
+  @keyframes cardIn {
+    from { opacity: 0; transform: translateX(-12px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+
+  .tuning-card .slot-num {
+    width: 28px; height: 28px; display: flex; align-items: center;
+    justify-content: center; border-radius: 50%; background: var(--surface);
+    font-size: 12px; color: var(--text-dim); flex-shrink: 0;
+  }
+  .tuning-card .affix-name { flex: 1; font-size: 15px; font-weight: 500; }
+  .tuning-card .tag {
+    font-size: 11px; padding: 3px 10px; border-radius: 20px;
+    white-space: nowrap; letter-spacing: 0.5px;
+  }
+
+  /* 标签颜色 */
+  .tag-attack  { background: rgba(192,57,43,0.2);  color: #e07060; }
+  .tag-element { background: rgba(90,143,90,0.2);  color: #7ab87a; }
+  .tag-stat    { background: rgba(90,127,175,0.2); color: #8aafd8; }
+  .tag-rate    { background: rgba(139,90,159,0.2); color: #b08ac8; }
+  .tag-def     { background: rgba(120,120,140,0.2); color: #a0a0b8; }
+  .tag-rare    { background: rgba(240,192,64,0.15); color: #f0c848; font-weight: 700; }
+
+  /* 神力稀有卡片发光 */
+  .tuning-card.rare {
+    border-color: rgba(240,192,64,0.35);
+    box-shadow: 0 0 16px rgba(240,192,64,0.08);
+  }
+  .tuning-card.rare .affix-name { color: #f0c848; }
+
+  /* ===== 进度条 ===== */
+  .progress-bar-wrap {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 14px;
+  }
+  .progress-bar {
+    flex: 1; height: 6px; background: var(--surface2);
+    border-radius: 3px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #c49a4a, #e8b86d);
+    border-radius: 3px; transition: width 0.3s ease;
+  }
+  .progress-text {
+    font-size: 12px; color: var(--text-dim);
+    min-width: 36px; text-align: right;
+  }
+
+  .result-footer {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 12px; font-size: 13px; color: var(--text-dim);
+  }
+  .result-footer .pool-info span { color: var(--gold); font-weight: 600; }
+
+  /* ===== 历史记录 ===== */
+  #historyPanel { margin-top: 20px; }
+  #historyPanel.show { display: block; }
+  .history-empty {
+    text-align: center; color: var(--text-dim); padding: 24px;
+    font-size: 13px;
+  }
+  .history-item {
+    padding: 12px 14px; margin-bottom: 8px;
+    background: var(--surface2); border-radius: var(--radius);
+    border: 1px solid var(--border); font-size: 13px;
+    cursor: default; transition: border-color 0.2s;
+  }
+  .history-item:hover { border-color: var(--gold-dark); }
+  .history-item .hi-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 6px; flex-wrap: wrap; gap: 4px;
+  }
+  .history-item .hi-time { color: var(--text-dim); font-size: 11px; }
+  .history-item .hi-slot { color: var(--gold); font-weight: 600; font-size: 12px; }
+  .history-item .hi-initial { color: var(--text-dim); font-size: 12px; }
+  .history-item .hi-tuned {
+    display: flex; flex-wrap: wrap; gap: 4px 10px;
+  }
+  .history-item .hi-affix { font-size: 12px; }
+  .history-item .hi-affix.rare { color: #f0c848; font-weight: 600; }
+  .history-counter {
+    font-size: 11px; color: var(--text-dim); text-align: center;
+    margin-top: 8px;
+  }
+
+  /* ===== 规则提示 ===== */
+  .rules-hint {
+    margin-top: 24px; padding: 16px 20px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 12px;
+    font-size: 12px; color: var(--text-dim); line-height: 1.8;
+  }
+  .rules-hint strong { color: var(--gold); }
+
+  @media (max-width: 480px) {
+    .form-row { flex-direction: column; }
+    .btn-row { flex-direction: column; }
+    .btn { width: 100%; text-align: center; }
+    .header h1 { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="icon">🔧</div>
+    <h1>调律模拟器</h1>
+    <div class="subtitle">燕云十六声 · 装备词条调律演示</div>
+  </div>
+
+  <!-- 设置面板 -->
+  <div class="panel">
+    <div class="panel-title">⚙️ 装备设置</div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>装备部位</label>
+        <select id="slotSelect">
+          <option value="weapon">🔪 武器</option>
+          <option value="accessory">💍 首饰（环/佩）</option>
+          <option value="head">🎭 头部</option>
+          <option value="chest">🛡️ 胸甲</option>
+          <option value="legs">🦵 护腿</option>
+          <option value="arms">🤲 护腕</option>
+        </select>
+      </div>
+      <div class="form-group" id="weaponTypeRow">
+        <label>武器类型</label>
+        <select id="weaponTypeSelect"></select>
+      </div>
+      <div class="form-group">
+        <label>初始首词条</label>
+        <select id="initialSelect"></select>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="btnTune">🎲 一键调律</button>
+      <button class="btn btn-primary" id="btnStepTune" style="background: linear-gradient(135deg, #5a8f8f, #3a6f6f); box-shadow: 0 2px 12px rgba(90,143,143,0.25);">📋 逐条调律</button>
+    </div>
+  </div>
+
+  <!-- 结果面板 -->
+  <div class="panel result-area" id="resultPanel">
+    <div class="panel-title">📋 调律结果</div>
+    <div class="initial-slot" id="initialDisplay">
+      <span class="label">首词条</span>
+      <span class="name" id="initialName"></span>
+    </div>
+    <div class="progress-bar-wrap" id="progressWrap">
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <span class="progress-text" id="progressText">0 / 4</span>
+    </div>
+    <div class="tuning-cards" id="tuningCards"></div>
+    <div class="result-footer">
+      <span class="pool-info">本件候选池：<span id="poolSize">--</span> 条词条</span>
+      <button class="btn btn-primary" id="btnRetune" style="padding:8px 20px;font-size:13px;">🔄 重新调律</button>
+    </div>
+  </div>
+
+  <!-- 历史记录面板 -->
+  <div class="panel result-area" id="historyPanel">
+    <div class="panel-title" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+      <span style="display:flex;align-items:center;gap:8px;"><span style="display:inline-block;width:4px;height:16px;background:var(--gold);border-radius:2px;"></span>📜 调律历史记录</span>
+      <span style="display:flex;gap:8px;">
+        <button class="btn btn-secondary" id="btnExportCSV" style="padding:6px 14px;font-size:12px;">📥 导出 CSV</button>
+        <button class="btn btn-secondary" id="btnClearHistory" style="padding:6px 14px;font-size:12px;">🗑️ 清空记录</button>
+      </span>
+    </div>
+    <div id="historyList">
+      <div class="history-empty">暂无调律记录，点击上方按钮开始调律吧 🎲</div>
+    </div>
+  </div>
+
+  <!-- 规则提示 -->
+  <div class="rules-hint">
+	    <strong>📐 调律规则：</strong><br>
+	    ① 4条调律词条<strong>互不重复</strong><br>
+	    ② 属性攻击最多出现 <strong>2条</strong>（含初始首词条）—— 武器为无相攻击，防具/首饰为鸣金/破竹/牵丝/裂石<br>
+	    ③ 首词条与调律词条<strong>可以重复</strong>（大小外功等均可再次出现）<br>
+	    ④ 候选池内所有词条 <strong>等概率</strong> 随机
+  </div>
+
+</div>
+
+<script>
+// ===================== 武器类型 =====================
+const WEAPON_TYPES = [
+  { id:'sword',     name:'剑',     icon:'⚔️' },
+  { id:'spear',     name:'枪',     icon:'🔱' },
+  { id:'umbrella',  name:'伞',     icon:'☂️' },
+  { id:'fan',       name:'扇',     icon:'🪭' },
+  { id:'drum',      name:'舞绫鼓', icon:'🥁' },
+  { id:'modao',     name:'陌刀',   icon:'🗡️' },
+  { id:'tangdao',   name:'唐横刀', icon:'🔪' },
+  { id:'dualblade', name:'双刀',   icon:'⚔️' },
+  { id:'fist',      name:'拳甲',   icon:'👊' },
+  { id:'rope',      name:'绳镖',   icon:'🪢' },
+];
+
+// ===================== 词条数据定义 =====================
+
+const ALL_AFFIXES = [
+  // --- 外功攻击 ---
+  { id:'max_outer',   name:'最大外功攻击',   cat:'attack',  isElem:false, slots:['weapon','accessory','head','chest','legs','arms'] },
+  { id:'min_outer',   name:'最小外功攻击',   cat:'attack',  isElem:false, slots:['weapon','accessory','head','chest','legs','arms'] },
+  // --- 属性攻击：鸣金（非武器） ---
+  { id:'max_mingjin', name:'最大鸣金攻击',   cat:'element', isElem:true,  slots:['accessory','head','chest','legs','arms'] },
+  { id:'min_mingjin', name:'最小鸣金攻击',   cat:'element', isElem:true,  slots:['accessory','head','chest','legs','arms'] },
+  // --- 属性攻击：破竹（非武器） ---
+  { id:'max_pozhu',   name:'最大破竹攻击',   cat:'element', isElem:true,  slots:['accessory','head','chest','legs','arms'] },
+  { id:'min_pozhu',   name:'最小破竹攻击',   cat:'element', isElem:true,  slots:['accessory','head','chest','legs','arms'] },
+  // --- 属性攻击：牵丝（非武器） ---
+  { id:'max_qiansi',  name:'最大牵丝攻击',   cat:'element', isElem:true,  slots:['accessory','head','chest','legs','arms'] },
+  { id:'min_qiansi',  name:'最小牵丝攻击',   cat:'element', isElem:true,  slots:['accessory','head','chest','legs','arms'] },
+  // --- 属性攻击：裂石（非武器） ---
+  { id:'max_lieshi',  name:'最大裂石攻击',   cat:'element', isElem:true,  slots:['accessory','head','chest','legs','arms'] },
+  { id:'min_lieshi',  name:'最小裂石攻击',   cat:'element', isElem:true,  slots:['accessory','head','chest','legs','arms'] },
+  // --- 属性攻击：无相（仅武器） ---
+  { id:'max_wuxiang', name:'最大无相攻击',   cat:'element', isElem:true,  slots:['weapon'] },
+  { id:'min_wuxiang', name:'最小无相攻击',   cat:'element', isElem:true,  slots:['weapon'] },
+  // --- 五维 ---
+  { id:'jing', name:'劲', cat:'stat', isElem:false, slots:['weapon','accessory','head','chest','legs','arms'] },
+  { id:'min',   name:'敏', cat:'stat', isElem:false, slots:['weapon','accessory','head','chest','legs','arms'] },
+  { id:'shi',   name:'势', cat:'stat', isElem:false, slots:['weapon','accessory','head','chest','legs','arms'] },
+  { id:'ti',    name:'体', cat:'stat', isElem:false, slots:['weapon','accessory','head','chest','legs','arms'] },
+  { id:'yu',    name:'御', cat:'stat', isElem:false, slots:['weapon','accessory','head','chest','legs','arms'] },
+  // --- 三率 ---
+  { id:'crit_rate',    name:'会心率', cat:'rate', isElem:false, slots:['weapon','accessory','head','chest','legs','arms'] },
+  { id:'will_rate',    name:'会意率', cat:'rate', isElem:false, slots:['weapon','accessory','head','chest','legs','arms'] },
+  { id:'precise_rate', name:'精准率', cat:'rate', isElem:false, slots:['weapon','accessory','head','chest','legs','arms'] },
+  // --- 防御生存（仅防具） ---
+  { id:'max_hp',    name:'最大气血', cat:'def', isElem:false, slots:['weapon','head','chest','legs','arms'] },
+  { id:'outer_def', name:'外功防御', cat:'def', isElem:false, slots:['weapon','head','chest','legs','arms'] },
+  // --- 神力稀有：非武器部位 ---
+  { id:'all_wuxue_buff', name:'全武学增效',   cat:'rare', isElem:false, slots:['accessory'] },
+  { id:'qishu_single',   name:'单体奇术增伤', cat:'rare', isElem:false, slots:['head','chest'] },
+  { id:'qishu_aoe',      name:'群体奇术增伤', cat:'rare', isElem:false, slots:['head','chest'] },
+  { id:'boss_dmg',       name:'首领增伤',     cat:'rare', isElem:false, slots:['legs','arms'] },
+  { id:'player_dmg',     name:'玩家增伤',     cat:'rare', isElem:false, slots:['legs','arms'] },
+];
+
+// ===================== 各部位初始首词条池（仅首词条可用，与调律池不同！） =====================
+const INITIAL_POOLS = {
+  weapon:    ['max_outer','min_outer','max_wuxiang','min_wuxiang','min','shi'],
+  accessory: ['max_outer','min_outer'],
+  head:      ['crit_rate','will_rate','precise_rate','outer_def','max_hp'],
+  chest:     ['crit_rate','will_rate','precise_rate','outer_def','max_hp'],
+  legs:      ['crit_rate','will_rate','precise_rate','outer_def','max_hp','jing'],
+  arms:      ['crit_rate','will_rate','precise_rate','outer_def','max_hp','jing'],
+};
+
+// 类别标签样式
+const CAT_TAGS = {
+  attack:  { cls:'tag-attack',  label:'外功' },
+  element: { cls:'tag-element', label:'属攻' },
+  stat:    { cls:'tag-stat',    label:'五维' },
+  rate:    { cls:'tag-rate',    label:'概率' },
+  def:     { cls:'tag-def',     label:'防御' },
+  rare:    { cls:'tag-rare',    label:'神力' },
+};
+
+// ===================== 工具函数 =====================
+
+/** 根据武器类型生成专属武学增效词条 */
+function makeWeaponWuxue(wt) {
+  return {
+    id: 'wuxue_' + wt.id,
+    name: wt.name + '武学增效',
+    cat: 'rare',
+    isElem: false,
+    slots: ['weapon'],
+  };
+}
+
+/** 获取某部位 + 武器类型的完整调律词条池 */
+function getPool(slotKey, weaponTypeId) {
+  let pool = ALL_AFFIXES.filter(a => a.slots.includes(slotKey));
+  // 武器部位：注入武器类型专属的武学增效
+  if (slotKey === 'weapon' && weaponTypeId) {
+    const wt = WEAPON_TYPES.find(w => w.id === weaponTypeId);
+    if (wt) pool.push(makeWeaponWuxue(wt));
+  }
+  return pool;
+}
+
+/** 根据 id 查找词条（可能在 ALL_AFFIXES 中或动态生成的武器武学增效中） */
+function findAffix(id, weaponTypeId) {
+  let found = ALL_AFFIXES.find(a => a.id === id);
+  if (found) return found;
+  // 尝试匹配动态武器武学增效
+  if (weaponTypeId && id.startsWith('wuxue_')) {
+    const wt = WEAPON_TYPES.find(w => w.id === weaponTypeId);
+    if (wt && id === 'wuxue_' + wt.id) return makeWeaponWuxue(wt);
+  }
+  return null;
+}
+
+function randomPick(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+// ===================== 核心调律算法 =====================
+
+function performTuning(slotKey, weaponTypeId, initialId) {
+  const initial = findAffix(initialId, weaponTypeId);
+  const fullPool = getPool(slotKey, weaponTypeId);
+
+  let elemCount = initial.isElem ? 1 : 0;
+  const tuned = [];
+  const usedIds = new Set();
+
+  for (let round = 0; round < 4; round++) {
+    let candidates = fullPool.filter(a => {
+      if (usedIds.has(a.id)) return false;
+      if (a.isElem && elemCount >= 2) return false;
+      return true;
+    });
+
+    if (candidates.length === 0) {
+      console.warn('候选池耗尽！round=%d', round);
+      break;
+    }
+
+    const picked = randomPick(candidates);
+    tuned.push(picked);
+    usedIds.add(picked.id);
+    if (picked.isElem) elemCount++;
+  }
+
+  return { initial, tuned, poolSize: fullPool.length };
+}
+
+// ===================== UI 交互 =====================
+
+const slotSelect        = document.getElementById('slotSelect');
+const weaponTypeRow     = document.getElementById('weaponTypeRow');
+const weaponTypeSelect  = document.getElementById('weaponTypeSelect');
+const initialSelect     = document.getElementById('initialSelect');
+const btnTune           = document.getElementById('btnTune');
+const btnStepTune       = document.getElementById('btnStepTune');
+const btnRetune         = document.getElementById('btnRetune');
+const resultPanel       = document.getElementById('resultPanel');
+const initialName       = document.getElementById('initialName');
+const tuningCards       = document.getElementById('tuningCards');
+const poolSizeEl        = document.getElementById('poolSize');
+const progressFill      = document.getElementById('progressFill');
+const progressText      = document.getElementById('progressText');
+const historyPanel      = document.getElementById('historyPanel');
+const historyList       = document.getElementById('historyList');
+const btnExportCSV      = document.getElementById('btnExportCSV');
+const btnClearHistory   = document.getElementById('btnClearHistory');
+
+let currentSlot = 'weapon';
+let currentWeaponType = 'umbrella';
+let lastResult = null;
+
+// 逐条调律会话状态
+let tuneSession = null;
+
+// 历史记录
+const MAX_HISTORY = 100;
+let history = [];
+
+/** 初始化武器类型下拉 */
+function initWeaponTypeSelect() {
+  weaponTypeSelect.innerHTML = '';
+  WEAPON_TYPES.forEach(wt => {
+    const opt = document.createElement('option');
+    opt.value = wt.id;
+    opt.textContent = wt.icon + ' ' + wt.name;
+    weaponTypeSelect.appendChild(opt);
+  });
+  weaponTypeSelect.value = currentWeaponType;
+}
+
+/** 根据当前部位显示/隐藏武器类型下拉，并更新初始词条 */
+function updateInitialSelect() {
+  currentSlot = slotSelect.value;
+
+  // 显示/隐藏武器类型行（必须显式设为 block，否则 CSS #weaponTypeRow { display:none } 优先级更高）
+  weaponTypeRow.style.display = (currentSlot === 'weapon') ? 'block' : 'none';
+
+  // 根据部位获取初始词条池
+  const initPoolIds = INITIAL_POOLS[currentSlot] || [];
+  const initAffixes = initPoolIds
+    .map(id => findAffix(id, currentWeaponType))
+    .filter(Boolean);
+
+  const prev = initialSelect.value;
+  initialSelect.innerHTML = '';
+  initAffixes.forEach(a => {
+    const opt = document.createElement('option');
+    opt.value = a.id;
+    opt.textContent = a.name;
+    initialSelect.appendChild(opt);
+  });
+
+  // 尝试恢复之前选中的值
+  if (prev && initAffixes.some(a => a.id === prev)) {
+    initialSelect.value = prev;
+  }
+}
+
+/** 渲染初始词条 + 清空调律卡片 */
+function initResultPanel(initial) {
+  resultPanel.classList.add('show');
+  initialName.textContent = initial.name;
+  tuningCards.innerHTML = '';
+  updateProgress(0);
+}
+
+/** 追加渲染一张调律卡片 */
+function appendTuningCard(affix, index) {
+  const tagInfo = CAT_TAGS[affix.cat];
+  const isRare = affix.cat === 'rare';
+  const card = document.createElement('div');
+  card.className = 'tuning-card' + (isRare ? ' rare' : '');
+  card.innerHTML = `
+    <span class="slot-num">${index + 1}</span>
+    <span class="affix-name">${affix.name}</span>
+    <span class="tag ${tagInfo.cls}">${tagInfo.label}</span>
+  `;
+  tuningCards.appendChild(card);
+}
+
+/** 更新进度条 */
+function updateProgress(count) {
+  const pct = (count / 4) * 100;
+  progressFill.style.width = pct + '%';
+  progressText.textContent = count + ' / 4';
+}
+
+/** 渲染完整结果（一键调律使用） */
+function renderFullResult(result) {
+  lastResult = result;
+  initResultPanel(result.initial);
+  result.tuned.forEach((affix, i) => appendTuningCard(affix, i));
+  updateProgress(result.tuned.length);
+  poolSizeEl.textContent = result.poolSize;
+}
+
+// ===================== 逐条调律会话 =====================
+
+/** 开始一个新的逐条调律会话 */
+function startTuneSession() {
+  const slotKey = currentSlot;
+  const wtId = getWeaponTypeId();
+  const initial = findAffix(initialSelect.value, wtId);
+  const fullPool = getPool(slotKey, wtId);
+
+  tuneSession = {
+    slotKey, weaponTypeId: wtId,
+    initial, fullPool,
+    elemCount: initial.isElem ? 1 : 0,
+    usedIds: new Set(),
+    tuned: [],
+    round: 0,
+  };
+
+  initResultPanel(initial);
+  poolSizeEl.textContent = fullPool.length;
+  btnStepTune.disabled = false;
+  btnStepTune.textContent = '📋 逐条调律 (0/4)';
+}
+
+/** 执行一步调律（生成下一条词条） */
+function stepTune() {
+  if (!tuneSession || tuneSession.round >= 4) return;
+
+  const s = tuneSession;
+  const candidates = s.fullPool.filter(a => {
+    if (s.usedIds.has(a.id)) return false;
+    if (a.isElem && s.elemCount >= 2) return false;
+    return true;
+  });
+
+  if (candidates.length === 0) {
+    console.warn('候选池耗尽！round=%d', s.round);
+    btnStepTune.disabled = true;
+    return;
+  }
+
+  const picked = randomPick(candidates);
+  s.tuned.push(picked);
+  s.usedIds.add(picked.id);
+  if (picked.isElem) s.elemCount++;
+  s.round++;
+
+  appendTuningCard(picked, s.round - 1);
+  updateProgress(s.round);
+
+  if (s.round >= 4) {
+    btnStepTune.disabled = true;
+    btnStepTune.textContent = '✅ 调律完成 (4/4)';
+    lastResult = { initial: s.initial, tuned: s.tuned, poolSize: s.fullPool.length };
+    // 记入历史
+    addHistory(s.slotKey, s.weaponTypeId, s.initial, s.tuned, s.fullPool.length);
+  } else {
+    btnStepTune.textContent = '📋 逐条调律 (' + s.round + '/4)';
+  }
+}
+
+/** 重置调律会话 */
+function resetTuneSession() {
+  tuneSession = null;
+  btnStepTune.disabled = false;
+  btnStepTune.textContent = '📋 逐条调律';
+  updateProgress(0);
+}
+
+// ===================== 按钮操作 =====================
+
+/** 获取当前武器类型（非武器部位返回 null） */
+function getWeaponTypeId() {
+  return currentSlot === 'weapon' ? currentWeaponType : null;
+}
+
+/** 一键调律（4条一起出） */
+function doTuneAll() {
+  resetTuneSession();
+  const slotKey = currentSlot;
+  const wtId = getWeaponTypeId();
+  const result = performTuning(slotKey, wtId, initialSelect.value);
+  renderFullResult(result);
+  btnStepTune.disabled = true;
+  btnStepTune.textContent = '✅ 调律完成 (4/4)';
+  tuneSession = null;
+  // 记入历史
+  addHistory(slotKey, wtId, result.initial, result.tuned, result.poolSize);
+  resultPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+/** 逐条调律入口 */
+function doStepTune() {
+  resetTuneSession();
+  startTuneSession();
+  stepTune();
+  resultPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// 部位显示名称（历史记录用）
+const SLOT_DISPLAY = {
+  weapon: '武器', accessory: '首饰', head: '头部',
+  chest: '胸甲', legs: '护腿', arms: '护腕',
+};
+
+// ===================== 历史记录 =====================
+
+/** 添加一条历史记录 */
+function addHistory(slotKey, weaponTypeId, initial, tuned, poolSize) {
+  const wt = weaponTypeId ? WEAPON_TYPES.find(w => w.id === weaponTypeId) : null;
+  const entry = {
+    time: new Date().toLocaleString('zh-CN'),
+    slot: SLOT_DISPLAY[slotKey] || slotKey,
+    weaponType: wt ? wt.name : '',
+    initial: initial.name,
+    tuned: tuned.map(a => ({ name: a.name, cat: a.cat })),
+    poolSize: poolSize,
+  };
+  history.unshift(entry);
+  if (history.length > MAX_HISTORY) history.pop();
+  renderHistory();
+}
+
+/** 渲染历史记录列表 */
+function renderHistory() {
+  historyPanel.classList.toggle('show', history.length > 0);
+
+  if (history.length === 0) {
+    historyList.innerHTML = '<div class="history-empty">暂无调律记录，点击上方按钮开始调律吧 🎲</div>';
+    return;
+  }
+
+  let html = '';
+  history.forEach((h, i) => {
+    const tunedHtml = h.tuned.map(a =>
+      '<span class="hi-affix' + (a.cat === 'rare' ? ' rare' : '') + '">' + a.name + '</span>'
+    ).join(' · ');
+
+    html += `
+      <div class="history-item">
+        <div class="hi-head">
+          <span class="hi-slot">#${i + 1} ${h.slot}${h.weaponType ? ' · ' + h.weaponType : ''}</span>
+          <span class="hi-time">${h.time}</span>
+        </div>
+        <div class="hi-initial">首词条：${h.initial}</div>
+        <div class="hi-tuned">${tunedHtml}</div>
+      </div>`;
+  });
+
+  html += '<div class="history-counter">共 ' + history.length + ' 条记录（最多 ' + MAX_HISTORY + ' 条）</div>';
+  historyList.innerHTML = html;
+}
+
+/** 导出 CSV */
+function exportCSV() {
+  if (history.length === 0) return;
+
+  const BOM = '\uFEFF';
+  const header = ['序号','时间','部位','武器类型','初始词条','词条1','词条2','词条3','词条4','候选池大小'];
+  const rows = history.map((h, i) => [
+    i + 1,
+    h.time,
+    h.slot,
+    h.weaponType,
+    h.initial,
+    h.tuned[0] ? h.tuned[0].name : '',
+    h.tuned[1] ? h.tuned[1].name : '',
+    h.tuned[2] ? h.tuned[2].name : '',
+    h.tuned[3] ? h.tuned[3].name : '',
+    h.poolSize,
+  ]);
+
+  const csv = BOM + header.join(',') + '\n' +
+    rows.map(r => r.map(c => '"' + String(c).replace(/"/g,'""') + '"').join(',')).join('\n');
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '调律历史记录_' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** 清空历史记录 */
+function clearHistory() {
+  if (history.length === 0) return;
+  if (!confirm('确定要清空全部 ' + history.length + ' 条调律历史记录吗？')) return;
+  history = [];
+  renderHistory();
+}
+
+// ===================== 事件绑定 =====================
+
+slotSelect.addEventListener('change', updateInitialSelect);
+weaponTypeSelect.addEventListener('change', () => {
+  currentWeaponType = weaponTypeSelect.value;
+});
+btnTune.addEventListener('click', doTuneAll);
+btnStepTune.addEventListener('click', () => {
+  if (!tuneSession || tuneSession.round >= 4) {
+    doStepTune();
+  } else {
+    stepTune();
+  }
+});
+btnRetune.addEventListener('click', () => {
+  resetTuneSession();
+  doTuneAll();
+});
+btnExportCSV.addEventListener('click', exportCSV);
+btnClearHistory.addEventListener('click', clearHistory);
+
+// ===================== 初始化 =====================
+
+initWeaponTypeSelect();
+updateInitialSelect();
+</script>
+</body>
+</html>
