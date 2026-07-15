@@ -308,8 +308,9 @@
 	    <strong>📐 调律规则：</strong><br>
 	    ① 4条调律词条<strong>互不重复</strong><br>
 	    ② 属性攻击最多出现 <strong>2条</strong>（含初始首词条）—— 武器为无相攻击，防具/首饰为鸣金/破竹/牵丝/裂石<br>
-	    ③ 首词条与调律词条<strong>可以重复</strong>（大小外功等均可再次出现）<br>
-	    ④ 候选池内所有词条 <strong>等概率</strong> 随机
+	    ③ <strong>神力词条最多 1 条</strong>（武学增效/全武学增效/奇术增伤/首领增伤/玩家增伤互斥）<br>
+	    ④ 首词条与调律词条<strong>可以重复</strong><br>
+	    ⑤ 候选池内所有词条 <strong>等概率</strong> 随机
   </div>
 
 </div>
@@ -364,11 +365,11 @@ const ALL_AFFIXES = [
   { id:'max_hp',    name:'最大气血', cat:'def', isElem:false, slots:['weapon','head','chest','legs','arms'] },
   { id:'outer_def', name:'外功防御', cat:'def', isElem:false, slots:['weapon','head','chest','legs','arms'] },
   // --- 神力稀有：非武器部位 ---
-  { id:'all_wuxue_buff', name:'全武学增效',   cat:'rare', isElem:false, slots:['accessory'] },
-  { id:'qishu_single',   name:'单体奇术增伤', cat:'rare', isElem:false, slots:['head','chest'] },
-  { id:'qishu_aoe',      name:'群体奇术增伤', cat:'rare', isElem:false, slots:['head','chest'] },
-  { id:'boss_dmg',       name:'首领增伤',     cat:'rare', isElem:false, slots:['legs','arms'] },
-  { id:'player_dmg',     name:'玩家增伤',     cat:'rare', isElem:false, slots:['legs','arms'] },
+  { id:'all_wuxue_buff', name:'全武学增效',   cat:'rare', isElem:false, isRare:true, slots:['accessory'] },
+  { id:'qishu_single',   name:'单体奇术增伤', cat:'rare', isElem:false, isRare:true, slots:['head','chest'] },
+  { id:'qishu_aoe',      name:'群体奇术增伤', cat:'rare', isElem:false, isRare:true, slots:['head','chest'] },
+  { id:'boss_dmg',       name:'首领增伤',     cat:'rare', isElem:false, isRare:true, slots:['legs','arms'] },
+  { id:'player_dmg',     name:'玩家增伤',     cat:'rare', isElem:false, isRare:true, slots:['legs','arms'] },
 ];
 
 // ===================== 各部位初始首词条池（仅首词条可用，与调律池不同！） =====================
@@ -400,6 +401,7 @@ function makeWeaponWuxue(wt) {
     name: wt.name + '武学增效',
     cat: 'rare',
     isElem: false,
+    isRare: true,
     slots: ['weapon'],
   };
 }
@@ -438,6 +440,7 @@ function performTuning(slotKey, weaponTypeId, initialId) {
   const fullPool = getPool(slotKey, weaponTypeId);
 
   let elemCount = initial.isElem ? 1 : 0;
+  let hasRare = initial.isRare || false;
   const tuned = [];
   const usedIds = new Set();
 
@@ -445,6 +448,7 @@ function performTuning(slotKey, weaponTypeId, initialId) {
     let candidates = fullPool.filter(a => {
       if (usedIds.has(a.id)) return false;
       if (a.isElem && elemCount >= 2) return false;
+      if (a.isRare && hasRare) return false;
       return true;
     });
 
@@ -457,6 +461,7 @@ function performTuning(slotKey, weaponTypeId, initialId) {
     tuned.push(picked);
     usedIds.add(picked.id);
     if (picked.isElem) elemCount++;
+    if (picked.isRare) hasRare = true;
   }
 
   return { initial, tuned, poolSize: fullPool.length };
@@ -584,6 +589,7 @@ function startTuneSession() {
     slotKey, weaponTypeId: wtId,
     initial, fullPool,
     elemCount: initial.isElem ? 1 : 0,
+    hasRare: initial.isRare || false,
     usedIds: new Set(),
     tuned: [],
     round: 0,
@@ -603,6 +609,7 @@ function stepTune() {
   const candidates = s.fullPool.filter(a => {
     if (s.usedIds.has(a.id)) return false;
     if (a.isElem && s.elemCount >= 2) return false;
+    if (a.isRare && s.hasRare) return false;
     return true;
   });
 
@@ -616,6 +623,7 @@ function stepTune() {
   s.tuned.push(picked);
   s.usedIds.add(picked.id);
   if (picked.isElem) s.elemCount++;
+  if (picked.isRare) s.hasRare = true;
   s.round++;
 
   appendTuningCard(picked, s.round - 1);
